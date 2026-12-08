@@ -77,28 +77,47 @@ ${(inferTipoOrdem(numeroOP) === 'or' || inferTipoOrdem(numeroOP) === 'of')
 ^XZ`;
 }
 
+// O Zebra BrowserPrint roda no computador do usuário. Testamos HTTPS (9101) e HTTP (9100)
+// em localhost e 127.0.0.1, porque páginas publicadas em HTTPS podem bloquear o HTTP.
+const BROWSERPRINT_ENDPOINTS = [
+  'https://localhost:9101',
+  'http://localhost:9100',
+  'http://127.0.0.1:9100',
+];
+
+async function buscarImpressora() {
+  let respondeuSemImpressora = false;
+
+  for (const base of BROWSERPRINT_ENDPOINTS) {
+    try {
+      const res = await fetch(`${base}/available`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      if (!res.ok) continue;
+
+      const data = await res.json();
+      const lista = Array.isArray(data?.printer) ? data.printer : data?.printer ? [data.printer] : [];
+
+      if (lista.length > 0) return { base, impressora: lista[0] };
+      respondeuSemImpressora = true;
+    } catch (err) {
+      // endpoint indisponível: tenta o próximo
+    }
+  }
+
+  if (respondeuSemImpressora) {
+    throw new Error('Nenhuma impressora Zebra encontrada. Verifique se a impressora está ligada e conectada (USB ou rede).');
+  }
+
+  throw new Error('Zebra BrowserPrint não encontrado. Abra o aplicativo BrowserPrint neste computador e tente novamente.');
+}
+
 export async function imprimirViaBrowserPrint(zpl) {
-  const BROWSERPRINT_URL = 'http://localhost:9100';
+  const { base, impressora } = await buscarImpressora();
 
-  const deviceRes = await fetch(`${BROWSERPRINT_URL}/available`, {
-    method: 'GET',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!deviceRes.ok) {
-    throw new Error('Zebra BrowserPrint não encontrado. Verifique se o aplicativo está instalado e em execução.');
-  }
-
-  const deviceData = await deviceRes.json();
-  const impressoras = deviceData?.printer;
-
-  if (!impressoras || impressoras.length === 0) {
-    throw new Error('Nenhuma impressora Zebra encontrada. Verifique a conexão da impressora.');
-  }
-
-  const impressora = Array.isArray(impressoras) ? impressoras[0] : impressoras;
-
-  const printRes = await fetch(`${BROWSERPRINT_URL}/write`, {
+  const printRes = await fetch(`${base}/write`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -108,7 +127,14 @@ export async function imprimirViaBrowserPrint(zpl) {
   });
 
   if (!printRes.ok) {
-    throw new Error('Erro ao enviar dados para a impressora.');
+    let detalhe = '';
+    try {
+      const texto = await printRes.text();
+      if (texto) detalhe = ` ${texto.slice(0, 160)}`;
+    } catch (err) {
+      // sem detalhe adicional
+    }
+    throw new Error(`Erro ao enviar os dados para a impressora.${detalhe}`);
   }
 }
 
