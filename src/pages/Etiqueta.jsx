@@ -3,11 +3,13 @@ import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Printer, Shield, Monitor } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 import EtiquetaOPTab from '@/components/etiqueta/EtiquetaOPTab';
 import EtiquetaPersonalizadaTab from '@/components/etiqueta/EtiquetaPersonalizadaTab';
 
 export default function Etiqueta() {
   const [isDesktop, setIsDesktop] = useState(() => window.innerWidth >= 1024);
+  const [continuarMesmoAssim, setContinuarMesmoAssim] = useState(false);
 
   useEffect(() => {
     const onResize = () => setIsDesktop(window.innerWidth >= 1024);
@@ -20,16 +22,19 @@ export default function Etiqueta() {
     queryFn: () => base44.auth.me(),
   });
 
-  if (!isDesktop) {
+  if (!isDesktop && !continuarMesmoAssim) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center max-w-md">
           <Monitor className="w-16 h-16 text-slate-300 mx-auto mb-4" />
           <h2 className="text-xl font-semibold text-slate-800 mb-2">Uso exclusivo em computador</h2>
-          <p className="text-slate-500">
+          <p className="text-slate-500 mb-6">
             A impressão de etiquetas está disponível apenas em computadores desktop, para garantir o
             dimensionamento correto e a compatibilidade com as impressoras Zebra.
           </p>
+          <Button variant="outline" onClick={() => setContinuarMesmoAssim(true)}>
+            Continuar mesmo assim
+          </Button>
         </div>
       </div>
     );
